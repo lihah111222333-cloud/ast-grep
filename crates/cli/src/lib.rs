@@ -1,3 +1,4 @@
+mod bridge;
 mod completions;
 mod config;
 mod lang;
@@ -13,6 +14,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::{path::PathBuf, process::ExitCode};
 
+use bridge::{run_bridge, BridgeArg};
 use completions::{run_shell_completion, CompletionsArg};
 use config::ProjectConfig;
 use lsp::{run_language_server, LspArg};
@@ -48,6 +50,8 @@ struct App {
 
 #[derive(Subcommand)]
 enum Commands {
+  /// Run bridge APIs for runtime input/output/bind/collect/approve.
+  Bridge(BridgeArg),
   /// Run one time search or rewrite in command line. (default command)
   Run(RunArg),
   /// Scan and rewrite code by configuration.
@@ -134,6 +138,7 @@ pub fn main_with_args(args: impl Iterator<Item = String>) -> Result<ExitCode> {
   let app = App::try_parse_from(args)?;
   let project = project?; // unwrap here to report invalid project
   match app.command {
+    Commands::Bridge(arg) => run_bridge(arg),
     Commands::Run(arg) => run_with_pattern(arg, project),
     Commands::Scan(arg) => run_with_config(arg, project),
     Commands::Test(arg) => run_test_rule(arg, project),
@@ -206,6 +211,13 @@ mod test_cli {
 
   #[test]
   fn test_run() {
+    ok("bridge bind --target-id test");
+    ok("bridge input --target-id test --text hello");
+    ok("bridge output --target-id test");
+    ok("bridge collect");
+    ok("bridge approve --action exec --risk medium");
+    ok("bridge serve");
+
     ok("run -p test -i");
     ok("run -p test --interactive dir");
     ok("run -p test -r Test dir");
